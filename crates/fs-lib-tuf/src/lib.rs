@@ -1,6 +1,7 @@
 //! Pattern: Adapter – `tough` behind one narrow read contract (`read_target`). TUF (ADR 0062) protects against rollback, freeze and
 //! mix-and-match: the client holds a trusted `root.json`, follows its signed chain (root, timestamp, snapshot, targets)
-//! and only then believes a target file. Metadata is checked for signatures, versions that only go up, and expiry.
+//! and only then believes a target file. Metadata is checked for signatures, the version order of the chain and expiry, inside ONE call.
+//! No state is kept between calls (no datastore), so a rollback to an older repository state across calls is NOT detected here; the caller must keep that.
 //!
 //! The metadata and target addresses are `file://` directories or `https://` bases (the store clones a Git source and
 //! hands the directories over, so no extra network code is here).
