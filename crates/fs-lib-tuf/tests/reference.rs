@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use fs_packages_tuf::{TufError, read_target};
+use fs_lib_tuf::{TufError, read_target};
 
 fn data() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/tuf-reference-impl")

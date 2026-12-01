@@ -1,4 +1,4 @@
-//! Pattern: Adapter (`tough` behind one function). TUF (ADR 0062) protects against rollback, freeze and
+//! Pattern: Adapter – `tough` behind one narrow read contract (`read_target`). TUF (ADR 0062) protects against rollback, freeze and
 //! mix-and-match: the client holds a trusted `root.json`, follows its signed chain (root, timestamp, snapshot, targets)
 //! and only then believes a target file. Metadata is checked for signatures, versions that only go up, and expiry.
 //!
@@ -24,6 +24,8 @@ pub enum TufError {
     Input(String),
 }
 
+/// Pattern: Adapter – the `tough` repository loader behind one read function.
+///
 /// Reads target `name` from the repository whose signed metadata is in `metadata_dir` and whose target files are in
 /// `targets_dir`, trusting only `root` (the bytes of a `root.json`). Verification is complete before any byte is returned.
 ///
