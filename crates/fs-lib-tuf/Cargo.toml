@@ -7,6 +7,9 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 rust-version.workspace = true
+publish = ["freesynergy"]
+keywords = ["tuf", "update", "security", "tough"]
+categories = ["cryptography"]
 
 [dependencies]
 tough = { version = "0.24", default-features = false }
