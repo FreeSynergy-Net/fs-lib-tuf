@@ -1,0 +1,1 @@
+Copy, unchanged, of `tests/data/expired-repository/metadata` of the crate `tough` 0.24.0 (MIT OR Apache-2.0). Its signed timestamp is past its expiry date (fixed in the data, no waiting, no clock setting). Used by tests/expiry.rs.
