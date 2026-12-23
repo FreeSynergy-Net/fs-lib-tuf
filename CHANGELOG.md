@@ -2,6 +2,22 @@
 
 Version = tag (number scheme 0.N.x: appending = x, a break = N). No tag is set by the work branch.
 
+## 0.2.0
+
+### English
+
+- Breaking: the crate is now `fs-signing-tuf` (it was `fs-lib-tuf`); no old name is left in the crate.
+- Breaking: `read_target` and `TufError` are removed, replaced by the object `Tuf` (`impl SourceTrust`, key `tuf`) of the contract `catalogs`. Nothing depended on 0.1.0.
+- New: `Tuf::new(root, state, scratch)`; the trait `TufState` (typed record per source: newest root bytes and the highest root, timestamp, snapshot and targets version; forward only; a read error refuses, it is never first contact); `MemoryState`; `limits` (named size and count limits).
+- The check: root present (else `NoRoot`); all proofs read into an owned map before tough starts; a transport that answers only from that map; a fresh empty datastore per check, removed afterwards; every role's expiry checked against `Fetched::now` in our code; no role below the kept version (`Rollback`); the target listed with the length and SHA-256 of the file (else `Invalid`); the contract's `freshness` over the claims with the chain's earlier expiry; the state is written only after everything passed.
+- Test data is generated at test time (no fixed expiry date); the copied reference and expired metadata of 0.1.0 are removed.
+- Not in this version: built-in root as data, `Display` for the old error type (gone with it), the standard-store implementor of `TufState`.
+- Written with the help of Claude (Anthropic).
+
+### Deutsch
+
+- Bruchaenderung: Das Crate heisst jetzt `fs-signing-tuf` (vorher `fs-lib-tuf`); `read_target` und `TufError` entfallen und werden durch das Objekt `Tuf` (`SourceTrust`, Schluessel `tuf`) ersetzt. Pro Quelle wird der neueste Root und die hoechste Version jeder Rolle gemerkt; Rueckschritt, Ablauf und ein nicht gelistetes oder veraendertes Ziel werden abgewiesen. Geschrieben mit Hilfe von Claude (Anthropic).
+
 ## 0.1.0
 
 ### English

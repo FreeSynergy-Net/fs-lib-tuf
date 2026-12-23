@@ -1,4 +1,4 @@
-# Release of the library fs-lib-tuf on a version tag (fs-release caller, pinned; library mode: no packages, Pre-release with the CHANGELOG section).
+# Release of the library fs-signing-tuf on a version tag (fs-release caller, pinned; library mode: no packages, Pre-release with the CHANGELOG section).
 name: release
 on:
   push: { tags: ["v*"] }
@@ -13,7 +13,7 @@ jobs:
     uses: FreeSynergy-Net/fs-tool-release/.github/workflows/release.yml@d4eb70c626d126e06057d2fd66dd697a3b1e840e
     with:
       kind: library
-      name: fs-lib-tuf
+      name: fs-signing-tuf
     secrets:
       GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
       GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}

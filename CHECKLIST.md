@@ -1,7 +1,12 @@
-# Open work – fs-lib-tuf
+# Open work – fs-signing-tuf (repo still named fs-lib-tuf)
 
 Open items for this repo. Done = tick the line in the same commit that does the work.
 
-- [ ] 21.12. Library fs-lib-tuf and tool fs-tool-tuf-publish (I-2b) · Library landed locally, branches pushed; open: CI, admin click, fast-forward and tag (started)
-- [ ] 21.12. Library fs-lib-tuf: problems list · Rollback protection across calls missing (no datastore); built-in root missing; tough test data expires 2030-01-01; TufError has no Display; copyright and URL line missing in tough test data
+- [ ] 21.12. Library fs-lib-tuf (now fs-signing-tuf) and tool fs-tool-tuf-publish (I-2b) · Library landed locally, branches pushed; open: CI, admin click, fast-forward and tag (started)
+- [x] 23.12. Problems list of 0.1.0 · rollback protection across calls (state per source, `TufState`), test data without fixed expiry (generated at test time), copied tough test data removed; done on `unreviewed/signing-tuf-r1`
+- [ ] 23.12. Built-in root as data · where the root of a source comes from (the source record); the object takes it as `Option<Vec<u8>>`
+- [ ] 23.12. Display for errors · `StateFault` has one; the refusals are the contract's `TrustRefusal`; check whether a typed error with Display is still wanted
+- [ ] 23.12. `TufState` in the module's standard store · the real implementor (separate wave); until then only `MemoryState`
+- [ ] 23.12. Repo rename fs-lib-tuf -> fs-signing-tuf · Strategy/user step (GitHub rename, then URLs in Cargo.toml and README); the crate is already renamed
+- [ ] 23.12. Catalog module swap · fs-module-catalog `trust_tuf.rs` deleted and `standard_trust` takes `fs_signing_tuf::Tuf` after 0.2.0 is tagged and indexed; security list row
 - [ ] 21.12. Signed map directory · A signed directory lists region, hash, date and size; trust lies in the signed directory, not the source, so any source (peer, server, mirror, fork) may deliver

@@ -1,0 +1,32 @@
+[package]
+name = "fs-signing-tuf"
+description = "FreeSynergy: the TUF object `tuf` of the contract `catalogs` (SourceTrust): vouches for a catalog file through a TUF chain with a trusted root, kept rollback state and root rotation, over tough"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = ["freesynergy"]
+keywords = ["tuf", "update", "security", "tough"]
+categories = ["cryptography"]
+
+[dependencies]
+# The contract: `SourceTrust`, `Fetched`, `Proofs`, `freshness`. The RELEASED crate from the registry, no path.
+fs-kernel-catalogs = { version = "0.8.6", registry = "freesynergy" }
+fs-kernel-registry = { version = "0.8.6", registry = "freesynergy" }
+fs-kernel-signing = { version = "0.8.6", registry = "freesynergy" }
+# Foreign code, used only through this adapter (no fork, no patch).
+tough = { version = "0.24", default-features = false }
+tokio = { version = "1", default-features = false, features = ["rt"] }
+futures = { version = "0.3", default-features = false }
+sha2 = "0.10"
+serde_json = "1"
+tempfile = "3"
+url = "2"
+
+[dev-dependencies]
+# Test metadata is generated at test time with tough's own editor; the keys come from the same library tough signs with.
+aws-lc-rs = "1"
+async-trait = "0.1"
+jiff = "0.2"
