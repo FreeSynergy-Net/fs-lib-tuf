@@ -57,6 +57,7 @@ pub struct Keys {
     pub timestamp: MemoryKey,
     pub timestamp_next: MemoryKey,
     pub snapshot: MemoryKey,
+    pub snapshot_next: MemoryKey,
     pub targets: MemoryKey,
 }
 
@@ -67,6 +68,7 @@ impl Keys {
             timestamp: MemoryKey::generate(),
             timestamp_next: MemoryKey::generate(),
             snapshot: MemoryKey::generate(),
+            snapshot_next: MemoryKey::generate(),
             targets: MemoryKey::generate(),
         }
     }
@@ -78,6 +80,8 @@ pub struct Setup {
     pub root: u64,
     /// The timestamp role is signed by `timestamp_next` (and the root lists it).
     pub rotated: bool,
+    /// The snapshot role is signed by `snapshot_next` (and the root lists it).
+    pub snapshot_rotated: bool,
     pub timestamp: u64,
     pub snapshot: u64,
     pub targets: u64,
@@ -91,6 +95,7 @@ impl Setup {
         Self {
             root: 1,
             rotated: false,
+            snapshot_rotated: false,
             timestamp: 1,
             snapshot: 1,
             targets: 1,
@@ -124,6 +129,7 @@ pub fn root_file(keys: &Keys, setup: Setup, now: u64) -> Vec<u8> {
         &keys.timestamp,
         &keys.timestamp_next,
         &keys.snapshot,
+        &keys.snapshot_next,
         &keys.targets,
     ];
     let key_map = listed
@@ -140,6 +146,11 @@ pub fn root_file(keys: &Keys, setup: Setup, now: u64) -> Vec<u8> {
     } else {
         &keys.timestamp
     };
+    let snapshot_key = if setup.snapshot_rotated {
+        &keys.snapshot_next
+    } else {
+        &keys.snapshot
+    };
     let root = Root {
         spec_version: "1.0.0".to_owned(),
         consistent_snapshot: setup.consistent,
@@ -149,7 +160,7 @@ pub fn root_file(keys: &Keys, setup: Setup, now: u64) -> Vec<u8> {
         roles: [
             (RoleType::Root, role(&keys.root)),
             (RoleType::Timestamp, role(ts_key)),
-            (RoleType::Snapshot, role(&keys.snapshot)),
+            (RoleType::Snapshot, role(snapshot_key)),
             (RoleType::Targets, role(&keys.targets)),
         ]
         .into_iter()
@@ -186,9 +197,14 @@ pub fn repo(keys: &Keys, setup: Setup, now: u64, name: &str, catalog: &[u8], roo
     } else {
         &keys.timestamp
     };
+    let snapshot_key = if setup.snapshot_rotated {
+        &keys.snapshot_next
+    } else {
+        &keys.snapshot
+    };
     let sources: Vec<Box<dyn KeySource>> = vec![
         Box::new(ts_key.clone()),
-        Box::new(keys.snapshot.clone()),
+        Box::new(snapshot_key.clone()),
         Box::new(keys.targets.clone()),
     ];
     let target = Target {

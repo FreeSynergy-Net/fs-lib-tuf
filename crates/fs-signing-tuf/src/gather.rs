@@ -11,12 +11,25 @@ use fs_kernel_catalogs::{FileName, ProofFault, Proofs, TrustRefusal};
 use serde_json::Value;
 
 use crate::limits::{
-    MAX_ROOT_BYTES, MAX_ROOT_STEPS, MAX_SNAPSHOT_BYTES, MAX_TARGETS_BYTES, MAX_TIMESTAMP_BYTES,
+    MAX_QUESTIONS, MAX_ROOT_BYTES, MAX_ROOT_STEPS, MAX_SNAPSHOT_BYTES, MAX_TARGETS_BYTES,
+    MAX_TIMESTAMP_BYTES,
 };
 use crate::transport::Files;
 
 /// One question: the answer, or why there is none.
-fn ask(proofs: &dyn Proofs, name: &str, limit: usize) -> Result<Option<Vec<u8>>, TrustRefusal> {
+fn ask(
+    proofs: &dyn Proofs,
+    asked: &mut Questions,
+    name: &str,
+    limit: usize,
+) -> Result<Option<Vec<u8>>, TrustRefusal> {
+    asked.used += 1;
+    if asked.used > asked.most {
+        return Err(TrustRefusal::Failed(format!(
+            "{name}: more than {} questions for one chain",
+            asked.most
+        )));
+    }
     let file_name = FileName::parse(name)
         .map_err(|why| TrustRefusal::Failed(format!("{name}: not a usable name ({why:?})")))?;
     match proofs.proof(&file_name, limit) {
@@ -47,6 +60,7 @@ fn listed_version(bytes: &[u8], file: &str) -> Option<u64> {
 /// snapshots uses the second. Returns the file that answered, for the next name.
 fn ask_role(
     proofs: &dyn Proofs,
+    asked: &mut Questions,
     files: &mut HashMap<String, Vec<u8>>,
     role: &str,
     version: Option<u64>,
@@ -59,7 +73,7 @@ fn ask_role(
         names.insert(0, format!("{version}.{role}.json"));
     }
     for name in names {
-        if let Some(bytes) = ask(proofs, &name, limit)? {
+        if let Some(bytes) = ask(proofs, asked, &name, limit)? {
             files.entry(name).or_insert_with(|| bytes.clone());
             found.get_or_insert(bytes);
         }
@@ -72,13 +86,25 @@ fn ask_role(
 /// # Errors
 /// `Unsigned` when the timestamp, snapshot or targets file is missing; `Failed` when a question fails or an answer is too large.
 pub(crate) fn gather(proofs: &dyn Proofs, base: u64) -> Result<Files, TrustRefusal> {
+    gather_within(proofs, base, MAX_QUESTIONS)
+}
+
+/// The count of questions of one chain: more than `most` is refused.
+struct Questions {
+    used: usize,
+    most: usize,
+}
+
+fn gather_within(proofs: &dyn Proofs, base: u64, most: usize) -> Result<Files, TrustRefusal> {
+    let mut asked = Questions { used: 0, most };
     let mut files = HashMap::new();
-    let timestamp =
-        ask(proofs, "timestamp.json", MAX_TIMESTAMP_BYTES)?.ok_or(TrustRefusal::Unsigned)?;
+    let timestamp = ask(proofs, &mut asked, "timestamp.json", MAX_TIMESTAMP_BYTES)?
+        .ok_or(TrustRefusal::Unsigned)?;
     let snapshot_version = listed_version(&timestamp, "snapshot.json");
     files.insert("timestamp.json".to_owned(), timestamp);
     let snapshot = ask_role(
         proofs,
+        &mut asked,
         &mut files,
         "snapshot",
         snapshot_version,
@@ -88,6 +114,7 @@ pub(crate) fn gather(proofs: &dyn Proofs, base: u64) -> Result<Files, TrustRefus
     let targets_version = listed_version(&snapshot, "targets.json");
     ask_role(
         proofs,
+        &mut asked,
         &mut files,
         "targets",
         targets_version,
@@ -97,7 +124,7 @@ pub(crate) fn gather(proofs: &dyn Proofs, base: u64) -> Result<Files, TrustRefus
     // One name more than the steps allowed: if it exists, tough refuses the chain as too long.
     for step in 1..=MAX_ROOT_STEPS + 1 {
         let name = format!("{}.root.json", base.saturating_add(step));
-        match ask(proofs, &name, MAX_ROOT_BYTES)? {
+        match ask(proofs, &mut asked, &name, MAX_ROOT_BYTES)? {
             Some(bytes) => {
                 files.insert(name, bytes);
             }
@@ -105,4 +132,31 @@ pub(crate) fn gather(proofs: &dyn Proofs, base: u64) -> Result<Files, TrustRefus
         }
     }
     Ok(Arc::new(files))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fs_kernel_catalogs::FileName;
+
+    /// Answers every name with a small file.
+    #[derive(Debug)]
+    struct Everything;
+
+    impl Proofs for Everything {
+        fn proof(&self, _: &FileName, _: usize) -> Result<Option<Vec<u8>>, ProofFault> {
+            Ok(Some(b"{}".to_vec()))
+        }
+    }
+
+    #[test]
+    fn more_questions_than_the_bound_are_refused() {
+        // an endless chain of roots: the walk stops at the bound of steps, the count at its own bound
+        let r = gather_within(&Everything, 1, 6);
+        assert!(
+            matches!(r, Err(TrustRefusal::Failed(ref line)) if line.contains("more than 6 questions")),
+            "{r:?}"
+        );
+        assert!(gather_within(&Everything, 1, MAX_QUESTIONS).is_ok());
+    }
 }

@@ -26,13 +26,15 @@ pub struct TufRecord {
 }
 
 impl TufRecord {
-    /// True when no version of `self` is below the same version of `old` (the forward-only rule of a store).
+    /// True when `self` may replace `old` (the forward-only rule of a store): root and targets are not below, and
+    /// timestamp and snapshot are not below unless the root is higher (a rotation of their keys may have reset them,
+    /// TUF 5.3.11 fast-forward recovery; the check decides that, the store only sees a higher root).
     #[must_use]
     pub fn follows(&self, old: &TufRecord) -> bool {
         self.root >= old.root
-            && self.timestamp >= old.timestamp
-            && self.snapshot >= old.snapshot
             && self.targets >= old.targets
+            && (self.root > old.root
+                || (self.timestamp >= old.timestamp && self.snapshot >= old.snapshot))
     }
 }
 

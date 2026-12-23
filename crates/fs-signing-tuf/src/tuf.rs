@@ -14,7 +14,7 @@ use fs_kernel_catalogs::{Fetched, SourceTrust, TrustRefusal, Vouched, freshness}
 use fs_kernel_registry::Keyed;
 use fs_kernel_signing::Digest;
 use sha2::{Digest as _, Sha256};
-use tough::schema::{Root, Signed};
+use tough::schema::{RoleType, Root, Signed};
 
 use crate::chain::{Chain, failed, load};
 use crate::gather::gather;
@@ -68,6 +68,29 @@ fn not_below(kept: u64, got: u64) -> Result<(), TrustRefusal> {
     }
 }
 
+/// Keys and threshold of one role, in a fixed order.
+fn role_of(root: &Root, role: RoleType) -> Option<(Vec<Vec<u8>>, u64)> {
+    let keys = root.roles.get(&role)?;
+    let mut ids: Vec<Vec<u8>> = keys.keyids.iter().map(|id| id.to_vec()).collect();
+    ids.sort();
+    Some((ids, keys.threshold.get()))
+}
+
+/// TUF 5.3.11 (fast-forward recovery): after a root step the kept timestamp version no longer counts when the
+/// timestamp role changed (keys or threshold), and the kept snapshot version no longer counts when the snapshot or
+/// the timestamp role changed. Returns `(timestamp reset, snapshot reset)`.
+fn resets(kept_root: &[u8], believed_root: &[u8]) -> Result<(bool, bool), TrustRefusal> {
+    let read = |bytes: &[u8]| {
+        serde_json::from_slice::<Signed<Root>>(bytes)
+            .map(|signed| signed.signed)
+            .map_err(|e| failed("a root", &e))
+    };
+    let (old, new) = (read(kept_root)?, read(believed_root)?);
+    let changed = |role| role_of(&old, role) != role_of(&new, role);
+    let timestamp = changed(RoleType::Timestamp);
+    Ok((timestamp, timestamp || changed(RoleType::Snapshot)))
+}
+
 impl SourceTrust for Tuf {
     fn check(&self, fetched: &Fetched<'_>) -> Result<Vouched, TrustRefusal> {
         let given = self.root.as_deref().ok_or(TrustRefusal::NoRoot)?;
@@ -95,10 +118,29 @@ impl SourceTrust for Tuf {
             fetched.name.as_str(),
         )?;
         drop(datastore);
+        let root_bytes = if chain.root.get() > start_version {
+            files
+                .get(&format!("{}.root.json", chain.root))
+                .cloned()
+                .ok_or_else(|| {
+                    TrustRefusal::Failed("the believed root is not in the proofs".to_owned())
+                })?
+        } else {
+            start.to_vec()
+        };
         if let Some(kept) = &kept {
+            let (timestamp_reset, snapshot_reset) = if chain.root > kept.root {
+                resets(&kept.root_bytes, &root_bytes)?
+            } else {
+                (false, false)
+            };
             not_below(kept.root.get(), chain.root.get())?;
-            not_below(kept.timestamp.get(), chain.timestamp.get())?;
-            not_below(kept.snapshot.get(), chain.snapshot.get())?;
+            if !timestamp_reset {
+                not_below(kept.timestamp.get(), chain.timestamp.get())?;
+            }
+            if !snapshot_reset {
+                not_below(kept.snapshot.get(), chain.snapshot.get())?;
+            }
             not_below(kept.targets.get(), chain.targets.get())?;
         }
         let earliest = u64::try_from(chain.earliest_expiry).unwrap_or(0);
@@ -111,16 +153,6 @@ impl SourceTrust for Tuf {
             ..fetched.claims
         };
         freshness(claims, &digest, fetched.memory, fetched.now)?;
-        let root_bytes = if chain.root.get() > start_version {
-            files
-                .get(&format!("{}.root.json", chain.root))
-                .cloned()
-                .ok_or_else(|| {
-                    TrustRefusal::Failed("the believed root is not in the proofs".to_owned())
-                })?
-        } else {
-            start.to_vec()
-        };
         let record = TufRecord {
             root_bytes,
             root: chain.root,
