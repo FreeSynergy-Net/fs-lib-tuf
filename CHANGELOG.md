@@ -7,6 +7,7 @@ Version = tag (number scheme 0.N.x: appending = x, a break = N). No tag is set b
 ### English
 
 - Breaking: the crate is now `fs-signing-tuf` (it was `fs-lib-tuf`); no old name is left in the crate.
+- Changed: the minimum Rust version is 1.95 (it was 1.89), the line the contract crates fs-kernel-catalogs, fs-kernel-registry and fs-kernel-signing 0.8.6 declare.
 - Breaking: `read_target` and `TufError` are removed, replaced by the object `Tuf` (`impl SourceTrust`, key `tuf`) of the contract `catalogs`. Nothing depended on 0.1.0.
 - New: `Tuf::new(root, state, scratch)`; the trait `TufState` (typed record per source: newest root bytes and the highest root, timestamp, snapshot and targets version; forward only; a read error refuses, it is never first contact); `MemoryState`; `limits` (named size and count limits).
 - The check: root present (else `NoRoot`); all proofs read into an owned map before tough starts; a transport that answers only from that map; a fresh empty datastore per check, removed afterwards; every role's expiry checked against `Fetched::now` in our code; no role below the kept version (`Rollback`); the target listed with the length and SHA-256 of the file (else `Invalid`); the contract's `freshness` over the claims with the chain's earlier expiry; the state is written only after everything passed.
